@@ -117,14 +117,22 @@ class MusicViewModel(
                 pathLower.contains("phone_record")
             )) return@filterNot true
 
-            // 4. Filter Voice & Sound Recordings
-            if (excludeVoice && (
-                folderLower.contains("recorder") ||
-                folderLower.contains("recordings") ||
-                pathLower.contains("sound_recorder") ||
-                pathLower.contains("voice_recorder") ||
-                pathLower.contains("audio_recorder")
-            )) return@filterNot true
+            // 4. Filter Voice & Sound Recordings (including date-timestamp voice memos like 20261024_201714.aac)
+            if (excludeVoice) {
+                val titleLower = song.title.lowercase()
+                val isRecorderFolder = folderLower.contains("recorder") ||
+                        folderLower.contains("recordings") ||
+                        pathLower.contains("sound_recorder") ||
+                        pathLower.contains("voice_recorder") ||
+                        pathLower.contains("audio_recorder")
+
+                val isTimestampRecording = pathLower.matches(Regex("""(?i).*(19|20)\d{6}_\d{6}.*\.(aac|m4a|amr|3gp|wav|ogg)""")) ||
+                        titleLower.matches(Regex("""(?i).*(19|20)\d{6}_\d{6}.*""")) ||
+                        pathLower.contains("rec_20") || pathLower.contains("aud_20") ||
+                        pathLower.contains("voice_20") || pathLower.contains("record_20")
+
+                if (isRecorderFolder || isTimestampRecording) return@filterNot true
+            }
 
             false
         }

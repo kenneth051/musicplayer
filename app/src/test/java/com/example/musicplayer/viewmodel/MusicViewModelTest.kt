@@ -155,4 +155,48 @@ class MusicViewModelTest {
         assertEquals(false, viewModel.syncLyricsEnabled.value)
         coVerify { repository.saveSyncLyricsEnabled(false) }
     }
+
+    @Test
+    fun `filterVoiceRecordings excludes timestamped audio files like 20261024_201714 aac`() = runTest {
+        val musicSong = Song(1, "Track 1", "Artist 1", mockk(), 100, "Album 1", parentFolder = "Download", fullPath = "/storage/emulated/0/Download/song.mp3")
+        val timestampRecording = Song(2, "20261024_201714", "Artist 2", mockk(), 100, "Album 2", parentFolder = "Download", fullPath = "/storage/emulated/0/Download/20261024_201714.aac")
+
+        coEvery { repository.fetchAllSongs() } returns listOf(musicSong, timestampRecording)
+
+        val collectJob = backgroundScope.launch {
+            viewModel.filteredSongs.collect {}
+        }
+
+        viewModel.loadSongs(mockk())
+        advanceUntilIdle()
+
+        val filtered = viewModel.filteredSongs.value
+        assertEquals(1, filtered.size)
+        assertEquals(1L, filtered[0].id)
+
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `toggleExcludeFolder excludes specific folder`() = runTest {
+        coEvery { repository.saveExcludedFolders(any()) } just Runs
+        val songInDownload = Song(1, "Track 1", "Artist 1", mockk(), 100, "Album 1", parentFolder = "Download", fullPath = "/storage/emulated/0/Download/song.mp3")
+
+        coEvery { repository.fetchAllSongs() } returns listOf(songInDownload)
+
+        val collectJob = backgroundScope.launch {
+            viewModel.filteredSongs.collect {}
+        }
+
+        viewModel.loadSongs(mockk())
+        advanceUntilIdle()
+
+        viewModel.toggleExcludeFolder("Download")
+        advanceUntilIdle()
+
+        assertEquals(0, viewModel.filteredSongs.value.size)
+        coVerify { repository.saveExcludedFolders(setOf("Download")) }
+
+        collectJob.cancel()
+    }
 }
