@@ -31,6 +31,18 @@ class PlaybackManager(private val context: Context) {
     fun init(onControllerReady: (MediaController) -> Unit) {
         if (_controller.value != null) return
 
+        // Safety handler for Media3 asynchronous unbindService race conditions
+        val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+        if (defaultHandler?.javaClass?.name?.contains("Media3UnbindHandler") != true) {
+            Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+                if (throwable is IllegalArgumentException && throwable.message?.contains("Service not registered") == true) {
+                    Log.w(TAG, "Safely handled async Media3 unbindService exception: ${throwable.message}")
+                } else {
+                    defaultHandler?.uncaughtException(thread, throwable)
+                }
+            }
+        }
+
         try {
             val serviceIntent = Intent(context, PlaybackService::class.java)
             context.startService(serviceIntent)
